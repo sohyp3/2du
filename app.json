@@ -2,7 +2,7 @@
   "expo": {
     "name": "2du",
     "slug": "2du",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "x2du",
     "platforms": ["ios", "android", "web"],
     "web": {
