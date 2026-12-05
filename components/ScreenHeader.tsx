@@ -46,15 +46,12 @@ export function ScreenHeader({
   title,
   subtitle,
   actions,
-  emoji,
   inset = true,
   showSettings = false,
 }: {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
-  /** Shown before the title. */
-  emoji?: string;
   /** Pad for the status bar; off when the parent already does. */
   inset?: boolean;
   /** A gear that opens Settings, on phones (the desktop sidebar has its own link). */
@@ -80,7 +77,6 @@ export function ScreenHeader({
           accessibilityRole="header"
           numberOfLines={1}
           style={{ fontFamily: DISPLAY_FONT, color: c.onSurface, ...type.display }}>
-          {emoji ? `${emoji} ` : ''}
           {title}
         </Text>
         {subtitle ? (

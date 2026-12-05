@@ -13,7 +13,7 @@ export interface SettingsRowProps {
   left?: ReactNode;
   /** An icon in a coloured badge before the label. */
   icon?: keyof typeof Ionicons.glyphMap;
-  /** The badge fill, a hex colour. Defaults to the accent. */
+  /** The badge fill, a hex colour. Defaults to a quiet tonal tile. */
   iconColor?: string;
   /** Trailing control or value: a `Switch`, a value, a chevron. */
   right?: ReactNode;
@@ -47,7 +47,6 @@ export function SettingsRow({
 }: SettingsRowProps) {
   const c = useColors(),
     fonts = useFontFamily();
-  const badge = iconColor ?? c.primary;
   const content = (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -57,11 +56,15 @@ export function SettingsRow({
               width: 32,
               height: 32,
               borderRadius: radius.sm,
-              backgroundColor: badge,
+              backgroundColor: iconColor ?? c.surfaceContainer,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
-            <Ionicons name={icon} size={18} color={contrastText(badge)} />
+            <Ionicons
+              name={icon}
+              size={18}
+              color={iconColor ? contrastText(iconColor) : c.onSurfaceVariant}
+            />
           </View>
         )}
         {left}

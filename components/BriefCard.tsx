@@ -57,7 +57,6 @@ export function BriefCard() {
             gap: space.sm,
             marginBottom: space.xs,
           }}>
-          <Text style={{ fontSize: 20 }}>📰</Text>
           <Text style={{ color: c.onSurface, fontFamily: DISPLAY_FONT_SEMI, ...type.title }}>
             Today&apos;s brief
           </Text>

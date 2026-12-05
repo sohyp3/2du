@@ -124,7 +124,6 @@ function SignedOut() {
     <AuthForm ref={form} onSubmit={() => void submit()}>
       <Card style={{ gap: space.lg, marginBottom: space.xl }}>
         <View style={{ gap: space.xs }}>
-          <Text style={{ fontSize: 40, lineHeight: 48 }}>👋</Text>
           <Text
             accessibilityRole="header"
             style={{ fontFamily: DISPLAY_FONT, color: c.onSurface, ...type.title, fontSize: 24 }}>

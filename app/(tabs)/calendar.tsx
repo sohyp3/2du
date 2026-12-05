@@ -1,5 +1,5 @@
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { ColorChip, Segmented } from '@/components/Chip';
+import { Segmented } from '@/components/Chip';
 import { Card } from '@/components/Card';
 import { PressFeedback } from '@/components/PressFeedback';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -29,7 +29,6 @@ import { radius, space, type, useColors, useFontFamily } from '@/utils/theme';
 import { contrastText } from '@/utils/palette';
 import * as haptics from '@/utils/haptics';
 import { getTodosByDateRange, Todo } from '@/db/todos';
-import type { Calendar } from '@/db/calendars';
 import {
   getStartOfDay,
   getEndOfDay,
@@ -43,6 +42,7 @@ import { DatabaseError } from '@/db/database';
 import { playTing } from '@/utils/ting';
 import { useThemeStore } from '@/store/themeStore';
 import { useSyncStore } from '@/store/syncStore';
+import { eventsAsTodos, isOutsideEvent, useEventsStore } from '@/store/eventsStore';
 
 type CalendarView = 'day' | 'week' | 'month';
 const VIEWS = [
@@ -179,19 +179,23 @@ function EventBlock({
   meta?: string;
   fonts: ReturnType<typeof useFontFamily>;
 }) {
+  const c = useColors();
+  const outside = isOutsideEvent(todo);
   const done = todo.status === 'completed';
-  const ink = contrastText(color);
+  const ink = outside ? c.onSurface : contrastText(color);
   const strike = done ? 'line-through' : 'none';
   return (
     <PressFeedback
       accessibilityRole="button"
-      accessibilityLabel={`Open ${todo.name}`}
+      accessibilityLabel={outside ? todo.name : `Open ${todo.name}`}
       onPress={() => onPress(todo.id)}
       style={{
         minHeight: compact ? 28 : 40,
         marginBottom: 2,
         borderRadius: radius.sm,
-        backgroundColor: color,
+        backgroundColor: outside ? c.surfaceContainerHigh : color,
+        borderLeftWidth: outside ? 3 : 0,
+        borderLeftColor: color,
         opacity: done ? 0.35 : 1,
         justifyContent: 'center',
         paddingHorizontal: compact ? space.xs : space.md,
@@ -229,7 +233,6 @@ export default function CalendarScreen() {
   const router = useRouter();
   const selectedCalendar = useCalendarsStore((s) => s.selected);
   const calendars = useCalendarsStore((s) => s.calendars);
-  const selectCalendar = useCalendarsStore((s) => s.select);
   const colorOf = useCallback(
     (t: Todo) => calendars.find((k) => k.id === (t.calendar_id || 'daily'))?.color ?? c.primary,
     [calendars, c.primary]
@@ -252,7 +255,8 @@ export default function CalendarScreen() {
   const [error, setError] = useState<string | null>(null);
   const today = useMemo(() => new Date(), []);
 
-  const [rangeTodos, setRangeTodos] = useState<Todo[]>([]);
+  const [rangeTasks, setRangeTodos] = useState<Todo[]>([]);
+  const outside = useEventsStore((s) => s.events);
   const requestId = useRef(0);
   const start =
     view === 'month'
@@ -269,6 +273,14 @@ export default function CalendarScreen() {
   const startISO = start.toISOString(),
     endISO = end.toISOString();
   const selectedKey = toDateKey(selectedDate);
+  // Tasks plus read-only events from outside calendars, in time order.
+  const rangeTodos = useMemo(
+    () =>
+      [...rangeTasks, ...eventsAsTodos(outside, startISO, endISO, selectedCalendar)].sort((a, b) =>
+        a.datetime < b.datetime ? -1 : a.datetime > b.datetime ? 1 : 0
+      ),
+    [rangeTasks, outside, startISO, endISO, selectedCalendar]
+  );
   const todos = useMemo(
     () =>
       view === 'month'
@@ -307,11 +319,19 @@ export default function CalendarScreen() {
     if (!(await useTodoStore.getState().toggleComplete(id)))
       setRangeTodos((items) => items.map(flip));
   }, []);
-  const openTodo = useCallback((id: string) => router.push(`/todo/${id}`), [router]);
+  const openTodo = useCallback(
+    (id: string) => {
+      if (!isOutsideEvent({ id })) router.push(`/todo/${id}`);
+    },
+    [router]
+  );
 
   useEffect(() => {
     if (isFocused) void loadData();
   }, [loadData, revision, syncRevision, isFocused]);
+  useEffect(() => {
+    if (isFocused) void useEventsStore.getState().load();
+  }, [isFocused]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -385,7 +405,6 @@ export default function CalendarScreen() {
       <View style={{ paddingHorizontal: space.lg }}>
         <ScreenHeader
           title={headerLabel}
-          emoji="📅"
           showSettings
           subtitle={showGreeting ? 'A view of what’s ahead.' : undefined}
         />
@@ -417,9 +436,9 @@ export default function CalendarScreen() {
                 paddingHorizontal: space.lg,
                 borderRadius: radius.pill,
                 justifyContent: 'center',
-                backgroundColor: c.primary,
+                backgroundColor: c.surfaceContainer,
               }}>
-              <Text style={{ color: c.onPrimary, fontFamily: fonts.bold, ...type.label }}>
+              <Text style={{ color: c.onSurface, fontFamily: fonts.bold, ...type.label }}>
                 Today
               </Text>
             </PressFeedback>
@@ -443,7 +462,7 @@ export default function CalendarScreen() {
                 {error} · Retry
               </Text>
             </PressFeedback>
-          ) : isLoading && !rangeTodos.length ? (
+          ) : isLoading && !rangeTasks.length ? (
             <Text
               accessibilityLiveRegion="polite"
               style={{ color: c.onSurfaceVariant, fontSize: 12 }}>
@@ -452,14 +471,7 @@ export default function CalendarScreen() {
           ) : null}
         </View>
         <View style={{ marginBottom: 8 }}>
-          <Overview
-            todos={rangeTodos}
-            calendars={selectedCalendar ? [] : calendars}
-            onSelectCalendar={selectCalendar}
-            isLoading={isLoading}
-            c={c}
-            fonts={fonts}
-          />
+          <Overview todos={rangeTasks} isLoading={isLoading} c={c} fonts={fonts} />
         </View>
       </View>
 
@@ -521,22 +533,18 @@ export default function CalendarScreen() {
 
 function Overview({
   todos,
-  calendars,
-  onSelectCalendar,
   isLoading,
   c,
   fonts,
 }: {
   todos: Todo[];
-  calendars: Calendar[];
-  onSelectCalendar: (id: string) => void;
   isLoading: boolean;
   c: Colors;
   fonts: ReturnType<typeof useFontFamily>;
 }) {
-  const { left, done, overdue, perCalendar } = useMemo(() => {
+  const { left, done, overdue } = useMemo(() => {
     const now = Date.now();
-    const stats = { left: 0, done: 0, overdue: 0, perCalendar: {} as Record<string, number> };
+    const stats = { left: 0, done: 0, overdue: 0 };
     for (const t of todos) {
       if (t.status === 'cancelled') continue;
       if (t.status === 'completed') stats.done++;
@@ -544,8 +552,6 @@ function Overview({
         stats.left++;
         if (new Date(t.datetime).getTime() < now) stats.overdue++;
       }
-      const id = t.calendar_id || 'daily';
-      stats.perCalendar[id] = (stats.perCalendar[id] || 0) + 1;
     }
     return stats;
   }, [todos]);
@@ -570,17 +576,6 @@ function Overview({
             {` · ${done} done`}
             {overdue > 0 && <Text style={{ color: c.error }}>{` · ${overdue} overdue`}</Text>}
           </Text>
-          {calendars
-            .filter((k) => perCalendar[k.id])
-            .map((k) => (
-              <ColorChip
-                key={k.id}
-                label={`${k.name} ${perCalendar[k.id]}`}
-                color={k.color}
-                selected={false}
-                onPress={() => onSelectCalendar(k.id)}
-              />
-            ))}
         </>
       )}
     </View>
@@ -677,7 +672,7 @@ function MonthView({
               paddingVertical: space.lg,
               ...type.label,
             }}>
-            No todos
+            Nothing scheduled
           </Text>
         ) : (
           todos.map((item) => (
@@ -1038,6 +1033,7 @@ function TodoRow({
   fonts: ReturnType<typeof useFontFamily>;
 }) {
   const done = todo.status === 'completed';
+  const outside = isOutsideEvent(todo);
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
   const boxStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
@@ -1059,29 +1055,37 @@ function TodoRow({
         marginBottom: space.sm,
         paddingLeft: space.sm,
       }}>
-      <PressFeedback
-        accessibilityRole="checkbox"
-        accessibilityLabel={`Complete ${todo.name}`}
-        accessibilityState={{ checked: done }}
-        onPress={complete}
-        style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View
-          style={[
-            {
-              width: BOX,
-              height: BOX,
-              borderRadius: BOX / 2,
-              borderWidth: 2,
-              borderColor: color,
-              backgroundColor: done ? color : 'transparent',
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-            boxStyle,
-          ]}>
-          {done && <Ionicons name="checkmark" size={18} color={contrastText(color)} />}
-        </Animated.View>
-      </PressFeedback>
+      {outside ? (
+        <View
+          accessibilityLabel="Event from an outside calendar"
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 4, height: 28, borderRadius: 2, backgroundColor: color }} />
+        </View>
+      ) : (
+        <PressFeedback
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Complete ${todo.name}`}
+          accessibilityState={{ checked: done }}
+          onPress={complete}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View
+            style={[
+              {
+                width: BOX,
+                height: BOX,
+                borderRadius: BOX / 2,
+                borderWidth: 2,
+                borderColor: color,
+                backgroundColor: done ? color : 'transparent',
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+              boxStyle,
+            ]}>
+            {done && <Ionicons name="checkmark" size={18} color={contrastText(color)} />}
+          </Animated.View>
+        </PressFeedback>
+      )}
       <PressFeedback
         accessibilityRole="button"
         accessibilityLabel={`Open ${todo.name}`}
@@ -1109,7 +1113,9 @@ function TodoRow({
           {todo.name}
         </Text>
         <Text style={{ fontFamily: fonts.regular, color: c.onSurfaceVariant, ...type.caption }}>
-          {formatTime(todo.datetime, timeFormat === '24h')}
+          {outside && todo.time_needed === null
+            ? 'All day'
+            : formatTime(todo.datetime, timeFormat === '24h')}
         </Text>
       </PressFeedback>
     </Card>

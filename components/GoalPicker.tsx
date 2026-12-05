@@ -1,10 +1,11 @@
-import { ScrollView } from 'react-native';
+import { View } from 'react-native';
+import { useGoalCategoriesStore } from '@/store/goalCategoriesStore';
 import { useGoalStore } from '@/store/goalStore';
 import { space } from '@/utils/theme';
-import { Chip } from './Chip';
+import { Chip, ColorChip } from './Chip';
 
-// A row of goal chips. Renders nothing when there are no goals, so users without goals
-// never see the field.
+// Goal chips, most important first, each marked with its category colour. Renders nothing
+// when there are no goals, so users without goals never see the field.
 export function GoalPicker({
   value,
   onChange,
@@ -13,27 +14,37 @@ export function GoalPicker({
   onChange: (id: string | null) => void;
 }) {
   const goals = useGoalStore((s) => s.goals);
+  const categories = useGoalCategoriesStore((s) => s.categories);
   if (!goals.length) return null;
 
   // Active goals, plus the current one even when it is paused or done.
-  const shown = goals.filter((g) => g.status === 'active' || g.id === value);
-  const options = [{ id: null as string | null, name: 'No goal' }, ...shown];
+  const shown = goals
+    .filter((g) => g.status === 'active' || g.id === value)
+    .sort((a, b) => b.importance - a.importance || a.name.localeCompare(b.name));
 
   return (
-    <ScrollView
-      style={{ flexGrow: 0, flexShrink: 0 }}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: space.xs, paddingVertical: space.xs, alignItems: 'center' }}>
-      {options.map((item) => (
-        <Chip
-          key={item.id ?? 'none'}
-          label={item.name}
-          selected={item.id === value}
-          onPress={() => onChange(item.id)}
-        />
-      ))}
-    </ScrollView>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+      <Chip label="No goal" selected={value == null} onPress={() => onChange(null)} />
+      {shown.map((g) => {
+        const color = categories.find((cat) => cat.id === g.category_id)?.color;
+        return color ? (
+          <ColorChip
+            key={g.id}
+            label={g.name}
+            color={color}
+            selected={g.id === value}
+            icon={g.id === value ? 'checkmark' : undefined}
+            onPress={() => onChange(g.id)}
+          />
+        ) : (
+          <Chip
+            key={g.id}
+            label={g.name}
+            selected={g.id === value}
+            onPress={() => onChange(g.id)}
+          />
+        );
+      })}
+    </View>
   );
 }

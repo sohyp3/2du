@@ -7,6 +7,7 @@ import { PressFeedback } from '@/components/PressFeedback';
 import { Chip, ColorChip } from '@/components/Chip';
 import { feedUrls } from '@/shared/feedUrl';
 import { useCalendarsStore } from '@/store/calendarsStore';
+import { useEventsStore } from '@/store/eventsStore';
 import { useSyncStore, type ApiKey } from '@/store/syncStore';
 import { AuthError, NetworkError } from '@/utils/http';
 import { contrastText } from '@/utils/palette';
@@ -16,7 +17,7 @@ import { CopyBox, relative } from './KeysSettings';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 
-const TITLE = '📲 Add 2du to your calendar app';
+const TITLE = 'Show 2du in your calendar app';
 
 const HOW_TO: [string, string][] = [
   ['Google', 'Other calendars → From URL'],
@@ -146,7 +147,10 @@ export function CalendarFeed() {
     loadKeys = useSyncStore((s) => s.loadKeys),
     createKey = useSyncStore((s) => s.createKey),
     revokeKey = useSyncStore((s) => s.revokeKey);
-  const calendars = useCalendarsStore((s) => s.calendars);
+  const all = useCalendarsStore((s) => s.calendars);
+  const outside = useEventsStore((s) => s.subscriptions);
+  // Outside (.ics) calendars hold events, not tasks, so a feed of them would be empty.
+  const calendars = all.filter((k) => !outside.some((o) => o.calendar_id === k.id));
   const c = useColors(),
     fonts = useFontFamily();
   const [picked, setPicked] = useState<string[]>([]),

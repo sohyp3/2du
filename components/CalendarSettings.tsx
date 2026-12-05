@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCalendarsStore } from '@/store/calendarsStore';
+import { useEventsStore } from '@/store/eventsStore';
 import { SWATCHES } from '@/utils/palette';
 import { space, useColors } from '@/utils/theme';
 import { ColorChip } from './Chip';
@@ -14,8 +15,11 @@ import { SettingsSection } from './settings/SettingsSection';
 const NEW = '';
 
 export function CalendarSettings() {
-  const calendars = useCalendarsStore((s) => s.calendars),
-    save = useCalendarsStore((s) => s.save),
+  // Outside (.ics) calendars are managed in their own section.
+  const outside = useEventsStore((s) => s.subscriptions);
+  const all = useCalendarsStore((s) => s.calendars);
+  const calendars = all.filter((k) => !outside.some((o) => o.calendar_id === k.id));
+  const save = useCalendarsStore((s) => s.save),
     remove = useCalendarsStore((s) => s.remove);
   const [name, setName] = useState(''),
     [color, setColor] = useState<string>(SWATCHES[0]),

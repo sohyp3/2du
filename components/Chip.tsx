@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Platform, Text, View, type ViewStyle } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { contrastText } from '@/utils/palette';
+import { contrastText, mix } from '@/utils/palette';
 import { radius, space, type, useColors, useFontFamily, useIsDark } from '@/utils/theme';
 import { PressFeedback } from './PressFeedback';
 
@@ -38,12 +38,12 @@ export function Chip({
       accessibilityState={{ selected }}
       onPress={onPress}
       hitSlop={{ top: 6, bottom: 6 }}
-      style={{ ...CHIP, backgroundColor: selected ? c.primary : c.surfaceContainer }}>
+      style={{ ...CHIP, backgroundColor: selected ? c.accentSoft : 'transparent' }}>
       {leading}
       <Text
         style={{
-          fontFamily: fonts.bold,
-          color: selected ? c.onPrimary : c.onSurface,
+          fontFamily: selected ? fonts.bold : fonts.medium,
+          color: selected ? c.onSurface : c.onSurfaceVariant,
           ...type.label,
         }}>
         {label}
@@ -72,6 +72,28 @@ export function ColorChip({
   const c = useColors(),
     fonts = useFontFamily();
   const ink = contrastText(color);
+  // A bare swatch is filled; a labelled chip is quiet, with a dot of its colour.
+  if (!label)
+    return (
+      <PressFeedback
+        haptic="select"
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected }}
+        onPress={onPress}
+        hitSlop={{ top: 6, bottom: 6 }}
+        style={{
+          ...CHIP,
+          justifyContent: 'center',
+          width: 44,
+          paddingHorizontal: 0,
+          backgroundColor: color,
+          borderWidth: 2,
+          borderColor: selected ? c.onSurface : 'transparent',
+        }}>
+        {icon && <Ionicons name={icon} size={16} color={ink} />}
+      </PressFeedback>
+    );
   return (
     <PressFeedback
       haptic="select"
@@ -82,16 +104,22 @@ export function ColorChip({
       hitSlop={{ top: 6, bottom: 6 }}
       style={{
         ...CHIP,
-        justifyContent: 'center',
-        ...(label ? null : { width: 44, paddingHorizontal: 0 }),
-        backgroundColor: color,
-        borderWidth: 2,
-        borderColor: selected ? c.onSurface : 'transparent',
+        paddingHorizontal: space.md,
+        backgroundColor: selected ? mix(c.surface, color, 0.18) : 'transparent',
       }}>
-      {icon && <Ionicons name={icon} size={16} color={ink} />}
-      {!!label && (
-        <Text style={{ fontFamily: fonts.bold, color: ink, ...type.label }}>{label}</Text>
+      {icon === 'checkmark' ? (
+        <Ionicons name="checkmark" size={14} color={c.onSurface} />
+      ) : (
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
       )}
+      <Text
+        style={{
+          fontFamily: selected ? fonts.bold : fonts.medium,
+          color: selected ? c.onSurface : c.onSurfaceVariant,
+          ...type.label,
+        }}>
+        {label}
+      </Text>
     </PressFeedback>
   );
 }

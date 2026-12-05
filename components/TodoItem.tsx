@@ -19,7 +19,7 @@ import { useCalendarStore } from '@/store/calendarStore';
 import { useCalendarsStore } from '@/store/calendarsStore';
 import { useGoalStore } from '@/store/goalStore';
 import { contrastText, SWATCHES } from '@/utils/palette';
-import { radius, space, type, useColors, useFontFamily } from '@/utils/theme';
+import { space, type, useColors, useFontFamily } from '@/utils/theme';
 import * as haptics from '@/utils/haptics';
 import { Card } from './Card';
 import { PressFeedback } from './PressFeedback';
@@ -32,8 +32,6 @@ const BURST_REACH = 24;
 const POP = { duration: 220, dampingRatio: 0.5 };
 const SETTLE = { duration: 260, dampingRatio: 0.7 };
 const BURST = { duration: 400, easing: Easing.bezier(0.23, 1, 0.32, 1) };
-// Old rows can carry other values (the column defaults to 'medium'); those get no pill.
-const PRIORITIES = new Set<string>(['urgent', 'moderate', 'low']);
 
 /** One dot of the completion burst: flies out along its angle and fades as `progress` runs. */
 function BurstDot({ index, progress }: { index: number; progress: SharedValue<number> }) {
@@ -69,29 +67,15 @@ function BurstDot({ index, progress }: { index: number; progress: SharedValue<nu
   );
 }
 
+/** Only urgent tasks are called out; moderate is the default and low needs no shouting. */
 function PriorityPill({ priority }: { priority: Priority }) {
   const c = useColors(),
     fonts = useFontFamily();
-  const fill = priority === 'urgent' ? c.error : priority === 'moderate' ? c.warning : undefined;
+  if (priority !== 'urgent') return null;
   return (
-    <View
-      style={{
-        paddingHorizontal: space.sm,
-        height: 20,
-        borderRadius: radius.pill,
-        justifyContent: 'center',
-        backgroundColor: fill ?? 'transparent',
-        borderWidth: fill ? 0 : 1,
-        borderColor: c.outline,
-      }}>
-      <Text
-        style={{
-          fontFamily: fonts.bold,
-          ...type.caption,
-          color: fill ? contrastText(fill) : c.onSurfaceVariant,
-        }}>
-        {priority === 'urgent' ? 'Urgent' : priority === 'moderate' ? 'Moderate' : 'Low'}
-      </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.error }} />
+      <Text style={{ fontFamily: fonts.bold, ...type.caption, color: c.error }}>Urgent</Text>
     </View>
   );
 }
@@ -217,20 +201,13 @@ export const TodoItem = memo(function TodoItem({ todo }: { todo: Todo }) {
             }}>
             {meta}
           </Text>
-          {PRIORITIES.has(todo.priority) && !done && <PriorityPill priority={todo.priority} />}
+          {todo.priority === 'urgent' && !done && <PriorityPill priority={todo.priority} />}
           {goalName ? (
-            <View
-              style={{
-                paddingHorizontal: space.sm,
-                height: 20,
-                borderRadius: radius.pill,
-                justifyContent: 'center',
-                backgroundColor: c.accentSoft,
-                maxWidth: 160,
-              }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: 160 }}>
+              <Ionicons name="flag-outline" size={11} color={c.onSurfaceVariant} />
               <Text
                 numberOfLines={1}
-                style={{ fontFamily: fonts.medium, ...type.caption, color: c.onSurface }}>
+                style={{ fontFamily: fonts.medium, ...type.caption, color: c.onSurfaceVariant }}>
                 {goalName}
               </Text>
             </View>

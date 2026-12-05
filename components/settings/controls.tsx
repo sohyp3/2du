@@ -75,7 +75,7 @@ export function SettingsButton(props: {
 }) {
   const c = useColors(),
     fonts = useFontFamily();
-  const filled = props.primary || props.selected;
+  const filled = props.primary;
   return (
     <PressFeedback
       haptic={props.primary ? 'tap' : 'select'}
@@ -93,9 +93,11 @@ export function SettingsButton(props: {
         borderRadius: radius.pill,
         backgroundColor: filled
           ? c.primary
-          : props.destructive
-            ? c.errorContainer
-            : c.surfaceContainer,
+          : props.selected
+            ? c.accentSoft
+            : props.destructive
+              ? c.errorContainer
+              : c.surfaceContainer,
         opacity: props.disabled ? 0.5 : 1,
       }}>
       {props.busy ? (

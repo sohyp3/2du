@@ -13,13 +13,20 @@ const STATUSES: { value: GoalStatus; label: string }[] = [
   { value: 'done', label: 'Done' },
 ];
 
-const IMPORTANCE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+/** Three plain choices instead of a 1-10 scale. Stored as importance 3, 6 or 9; older
+ * goals with other values show the nearest choice until it is changed. */
+const IMPORTANCE: { value: number; label: string }[] = [
+  { value: 3, label: 'Nice to have' },
+  { value: 6, label: 'Important' },
+  { value: 9, label: 'Top priority' },
+];
+const nearest = (n: number) => (n <= 4 ? 3 : n <= 7 ? 6 : 9);
 
 export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void }) {
   const c = useColors(),
     fonts = useFontFamily();
   const [name, setName] = useState(goal?.name ?? '');
-  const [importance, setImportance] = useState(goal?.importance ?? 5);
+  const [importance, setImportance] = useState(goal?.importance ?? 6);
   const [weeklyTarget, setWeeklyTarget] = useState<number | null>(goal?.weekly_target ?? null);
   const [notes, setNotes] = useState(goal?.description ?? '');
   const [categoryId, setCategoryId] = useState<string | null>(goal?.category_id ?? null);
@@ -120,15 +127,15 @@ export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void
       {label('Category')}
       <CategoryPicker value={categoryId} onChange={setCategoryId} />
 
-      {label('Importance')}
+      {label('How much it matters')}
       <View style={{ flexDirection: 'row', gap: 4 }}>
-        {IMPORTANCE.map((n) => {
-          const chosen = n === importance;
+        {IMPORTANCE.map(({ value: n, label: text }) => {
+          const chosen = n === nearest(importance);
           return (
             <PressFeedback
               key={n}
               accessibilityRole="button"
-              accessibilityLabel={`Importance ${n}`}
+              accessibilityLabel={text}
               accessibilityState={{ selected: chosen }}
               hitSlop={4}
               onPress={() => setImportance(n)}
@@ -138,22 +145,24 @@ export function GoalEditor({ goal, onClose }: { goal?: Goal; onClose: () => void
                 borderRadius: 8,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: chosen ? c.primary : c.surfaceContainerHigh,
+                backgroundColor: chosen ? c.surfaceContainerLow : 'transparent',
+                borderWidth: 1,
+                borderColor: chosen ? c.primary : c.outlineVariant,
               }}>
               <Text
                 style={{
-                  fontFamily: fonts.medium,
+                  fontFamily: chosen ? fonts.bold : fonts.medium,
                   fontSize: 13,
-                  color: chosen ? c.onPrimary : c.onSurfaceVariant,
+                  color: chosen ? c.onSurface : c.onSurfaceVariant,
                 }}>
-                {n}
+                {text}
               </Text>
             </PressFeedback>
           );
         })}
       </View>
 
-      {label('Tasks to complete each week')}
+      {label('Weekly target (tasks done)')}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <StepButton
           icon="remove"

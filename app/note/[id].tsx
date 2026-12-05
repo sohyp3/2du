@@ -378,7 +378,6 @@ export default function NoteScreen() {
                   alignItems: 'center',
                   gap: space.sm,
                 }}>
-                <Text style={{ fontSize: 44, lineHeight: 54 }}>✍️</Text>
                 <Text style={{ fontFamily: DISPLAY_FONT, color: tone.ink, ...type.title }}>
                   A blank page, a fresh start.
                 </Text>

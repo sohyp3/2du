@@ -111,7 +111,6 @@ export default function NotesScreen() {
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 4 }}>
             <ScreenHeader
-              emoji="💭"
               title="Notes"
               showSettings
               subtitle={
@@ -180,7 +179,7 @@ export default function NotesScreen() {
                   selected={!pinnedOnly}
                   onPress={() => setPinnedOnly(false)}
                 />
-                <Chip label="📌 Pinned" selected={pinnedOnly} onPress={() => setPinnedOnly(true)} />
+                <Chip label="Pinned" selected={pinnedOnly} onPress={() => setPinnedOnly(true)} />
               </View>
               <View
                 style={{
@@ -235,7 +234,6 @@ export default function NotesScreen() {
         }
         ListEmptyComponent={
           <View style={{ padding: space.xxl, alignItems: 'center' }}>
-            <Text style={{ fontSize: 56, lineHeight: 68 }}>✍️</Text>
             <Text
               style={{
                 color: c.onSurface,
@@ -533,7 +531,7 @@ const NoteCard = memo(function NoteCard({
             justifyContent: 'center',
           }}>
           {note.pinned ? (
-            <Text style={{ fontSize: 18, lineHeight: 22 }}>📌</Text>
+            <Ionicons name="pin" size={16} color={tone.accent} />
           ) : (
             <Ionicons name="pin-outline" size={16} color={tone.muted} />
           )}

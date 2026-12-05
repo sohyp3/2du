@@ -5,6 +5,7 @@ import { PressFeedback } from '@/components/PressFeedback';
 import { useCalendarStore } from '@/store/calendarStore';
 import { space, useColors, useFontFamily } from '@/utils/theme';
 import { CalendarFeed } from './CalendarFeed';
+import { OutsideCalendars } from './OutsideCalendars';
 import { SettingsButton } from './controls';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
@@ -54,6 +55,7 @@ export function CalendarsSection() {
   return (
     <View>
       <CalendarSettings />
+      <OutsideCalendars />
       <CalendarFeed />
 
       <SettingsSection title="Calendar view">

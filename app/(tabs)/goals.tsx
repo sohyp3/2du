@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useGoalStore } from '@/store/goalStore';
@@ -8,22 +8,16 @@ import { getTodosForPick, type Todo } from '@/db/todos';
 import type { Goal, GoalStatus } from '@/db/goals';
 import { getStartOfWeek } from '@/utils/dates';
 import { useGoalCategoriesStore } from '@/store/goalCategoriesStore';
-import { contrastText } from '@/utils/palette';
-import { DISPLAY_FONT_SEMI, radius, space, type, useColors, useFontFamily } from '@/utils/theme';
+import { radius, space, type, useColors, useFontFamily } from '@/utils/theme';
 import { PressFeedback } from '@/components/PressFeedback';
 import { GoalEditor } from '@/components/GoalEditor';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card } from '@/components/Card';
-import { Chip, ColorChip } from '@/components/Chip';
+import { HeaderAction, ScreenHeader } from '@/components/ScreenHeader';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-
-/** The filter value that shows every category. */
-const ALL = '';
 
 interface Progress {
   done: number;
@@ -40,7 +34,6 @@ export default function GoalsScreen() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [editor, setEditor] = useState<{ goal?: Goal } | null>(null);
   const [doneOpen, setDoneOpen] = useState(false);
-  const [filter, setFilter] = useState<string>(ALL);
   const categories = useGoalCategoriesStore((s) => s.categories);
   const handledId = useRef<string | null>(null);
   const scroll = useRef<ScrollView>(null);
@@ -92,8 +85,10 @@ export default function GoalsScreen() {
   );
 
   const groups = useMemo(() => {
-    const shown = goals.filter((g) => filter === ALL || categoryOf(g) === filter);
-    const by = (status: GoalStatus) => shown.filter((g) => g.status === status);
+    const by = (status: GoalStatus) =>
+      goals
+        .filter((g) => g.status === status)
+        .sort((a, b) => b.importance - a.importance || a.name.localeCompare(b.name));
     const current = [...by('active'), ...by('paused')];
     const byCategory = [...categories, null].map((cat) => ({
       category: cat,
@@ -104,18 +99,9 @@ export default function GoalsScreen() {
       current: byCategory.filter((group) => group.goals.length > 0),
       done: by('done'),
     };
-  }, [goals, categories, filter, categoryOf]);
-
-  /** Categories with at least one goal, for the filter row. */
-  const usedCategories = useMemo(
-    () => categories.filter((cat) => goals.some((g) => categoryOf(g) === cat.id)),
-    [categories, goals, categoryOf]
-  );
-
-  // A filter on a category that no longer has goals falls back to All.
-  useEffect(() => {
-    if (filter !== ALL && !usedCategories.some((cat) => cat.id === filter)) setFilter(ALL);
-  }, [filter, usedCategories]);
+  }, [goals, categories, categoryOf]);
+  // Headers only help once goals are actually split across categories.
+  const showHeaders = groups.current.some((g) => g.category);
 
   const openEditor = (next: { goal?: Goal }) => {
     setEditor(next);
@@ -127,118 +113,93 @@ export default function GoalsScreen() {
     reloadTodos();
   };
 
-  const newGoalButton = (
-    <PressFeedback
-      accessibilityRole="button"
-      onPress={() => openEditor({})}
-      style={{
-        minHeight: 40,
-        paddingLeft: space.md,
-        paddingRight: space.lg,
-        borderRadius: radius.md,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        backgroundColor: c.primary,
-      }}>
-      <Ionicons name="add" size={18} color={c.onPrimary} />
-      <Text style={{ fontFamily: fonts.medium, ...type.label, color: c.onPrimary }}>New goal</Text>
-    </PressFeedback>
-  );
+  const newGoalButton = <HeaderAction icon="add" label="New goal" onPress={() => openEditor({})} />;
 
   const renderRow = (goal: Goal) => {
     const p = progress.get(goal.id) ?? { done: 0, open: 0 };
     const target = goal.weekly_target;
     const met = target != null && p.done >= target;
     const fill = categoryById.get(goal.category_id ?? '')?.color ?? c.primary;
+    const paused = goal.status === 'paused';
+    // One line that answers "how is this going?"; open tasks only matter when there are none.
+    const summary =
+      target != null
+        ? `${p.done} of ${target} this week`
+        : p.done
+          ? `${p.done} done this week`
+          : p.open
+            ? `${p.open} open ${p.open === 1 ? 'task' : 'tasks'}`
+            : 'No tasks yet';
     return (
-      <Card key={goal.id} padded={false} style={{ marginBottom: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <PressFeedback
-            accessibilityRole="button"
-            accessibilityLabel={`Edit ${goal.name}`}
-            onPress={() => openEditor({ goal })}
-            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: space.lg, gap: space.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Text
-                numberOfLines={1}
-                style={{
-                  flexShrink: 1,
-                  fontFamily: DISPLAY_FONT_SEMI,
-                  fontSize: 18,
-                  lineHeight: 24,
-                  color: c.onSurface,
-                }}>
-                {goal.name}
-              </Text>
-              <View
-                accessibilityLabel={`Importance ${goal.importance}`}
-                style={{
-                  paddingHorizontal: space.sm,
-                  paddingVertical: 2,
-                  borderRadius: radius.pill,
-                  backgroundColor: c.surfaceContainerHigh,
-                }}>
-                <Text style={{ fontFamily: fonts.bold, ...type.caption, color: c.onSurface }}>
-                  {`★ ${goal.importance}`}
-                </Text>
-              </View>
-              {goal.status === 'paused' && (
-                <Text
-                  style={{ fontFamily: fonts.medium, ...type.caption, color: c.onSurfaceVariant }}>
-                  Paused
-                </Text>
-              )}
-            </View>
-            {target != null && <ProgressBar fraction={p.done / target} color={fill} />}
-            <Text style={{ fontFamily: fonts.regular, ...type.label, color: c.onSurfaceVariant }}>
-              {[
-                target != null ? `${p.done} / ${target} this week${met ? ' 🔥' : ''}` : null,
-                p.open ? `${p.open} open ${p.open === 1 ? 'task' : 'tasks'}` : 'No open tasks',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+      <View
+        key={goal.id}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: c.outlineVariant,
+          opacity: paused ? 0.6 : 1,
+        }}>
+        <PressFeedback
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${goal.name}`}
+          onPress={() => openEditor({ goal })}
+          style={{ flex: 1, minWidth: 0, minHeight: 56, paddingVertical: space.md, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Text
+              numberOfLines={1}
+              style={{ flexShrink: 1, fontFamily: fonts.bold, ...type.body, color: c.onSurface }}>
+              {goal.name}
             </Text>
-          </PressFeedback>
-          <PressFeedback
-            accessibilityRole="button"
-            accessibilityLabel={`Add task to ${goal.name}`}
-            onPress={() => router.push({ pathname: '/add-todo', params: { goal: goal.id } })}
-            style={{
-              width: 44,
-              height: 44,
-              marginRight: space.sm,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Ionicons name="add-circle-outline" size={26} color={c.primary} />
-          </PressFeedback>
-        </View>
-      </Card>
+            {paused && (
+              <Text
+                style={{ fontFamily: fonts.medium, ...type.caption, color: c.onSurfaceVariant }}>
+                Paused
+              </Text>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            {target != null && (
+              <View style={{ width: 96 }}>
+                <ProgressBar fraction={p.done / target} color={fill} />
+              </View>
+            )}
+            <Text
+              style={{
+                fontFamily: fonts.regular,
+                ...type.label,
+                color: met ? c.success : c.onSurfaceVariant,
+              }}>
+              {met ? `${summary} · target met` : summary}
+            </Text>
+          </View>
+        </PressFeedback>
+        <PressFeedback
+          accessibilityRole="button"
+          accessibilityLabel={`Add a task to ${goal.name}`}
+          onPress={() => router.push({ pathname: '/add-todo', params: { goal: goal.id } })}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="add" size={22} color={c.onSurfaceVariant} />
+        </PressFeedback>
+      </View>
     );
   };
 
-  const banner = (label: string, count: number, color: string, ink: string) => (
+  const header = (label: string, count: number, color?: string) => (
     <View
       style={{
-        alignSelf: 'flex-start',
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
-        paddingHorizontal: space.md,
-        paddingVertical: 6,
-        borderRadius: radius.pill,
-        backgroundColor: color,
-        marginBottom: space.md,
+        marginBottom: space.xs,
       }}>
+      {color && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />}
       <Text
         accessibilityRole="header"
-        style={{ fontFamily: fonts.bold, ...type.label, color: ink }}>
+        style={{ fontFamily: fonts.bold, ...type.label, color: c.onSurface }}>
         {label}
       </Text>
-      <Text style={{ fontFamily: fonts.medium, ...type.label, color: ink, opacity: 0.8 }}>
+      <Text style={{ fontFamily: fonts.regular, ...type.label, color: c.onSurfaceVariant }}>
         {count}
       </Text>
     </View>
@@ -255,7 +216,6 @@ export default function GoalsScreen() {
       <View style={{ width: '100%', maxWidth: 840, alignSelf: 'center', paddingHorizontal: 16 }}>
         <ScreenHeader
           title="Goals"
-          emoji="🎯"
           showSettings
           subtitle={
             groups.active.length
@@ -269,53 +229,43 @@ export default function GoalsScreen() {
             <GoalEditor key={editor.goal?.id ?? 'new'} goal={editor.goal} onClose={closeEditor} />
           )}
 
-          {empty ? (
+          {empty && editor ? null : empty ? (
             <View style={{ alignItems: 'center', paddingVertical: 48, gap: space.lg }}>
-              <Text style={{ fontSize: 56, lineHeight: 68 }}>🎯</Text>
               <Text
                 style={{
-                  fontFamily: DISPLAY_FONT_SEMI,
-                  ...type.title,
-                  color: c.onSurface,
+                  fontFamily: fonts.medium,
+                  ...type.body,
+                  color: c.onSurfaceVariant,
                   textAlign: 'center',
                 }}>
                 What do you want to get better at?
               </Text>
-              {newGoalButton}
+              <PressFeedback
+                accessibilityRole="button"
+                onPress={() => openEditor({})}
+                style={{
+                  minHeight: 44,
+                  paddingHorizontal: space.lg,
+                  borderRadius: radius.pill,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: c.primary,
+                }}>
+                <Ionicons name="add" size={18} color={c.onPrimary} />
+                <Text style={{ fontFamily: fonts.bold, ...type.label, color: c.onPrimary }}>
+                  New goal
+                </Text>
+              </PressFeedback>
             </View>
           ) : (
             <>
-              {usedCategories.length > 0 && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    gap: space.sm,
-                    marginBottom: space.sm,
-                  }}>
-                  <Chip label="All" selected={filter === ALL} onPress={() => setFilter(ALL)} />
-                  {usedCategories.map((cat) => (
-                    <ColorChip
-                      key={cat.id}
-                      label={cat.name}
-                      color={cat.color}
-                      selected={filter === cat.id}
-                      icon={filter === cat.id ? 'checkmark' : undefined}
-                      onPress={() => setFilter(cat.id)}
-                    />
-                  ))}
-                </View>
-              )}
               {groups.current.map(({ category, goals: list }) => (
                 <View key={category?.id ?? 'none'} style={{ marginTop: space.lg }}>
-                  {category
-                    ? banner(
-                        category.name,
-                        list.length,
-                        category.color,
-                        contrastText(category.color)
-                      )
-                    : banner('Uncategorized', list.length, c.surfaceContainerHighest, c.onSurface)}
+                  {showHeaders &&
+                    (category
+                      ? header(category.name, list.length, category.color)
+                      : header('Other', list.length))}
                   {list.map(renderRow)}
                 </View>
               ))}
@@ -369,13 +319,13 @@ function ProgressBar({ fraction, color }: { fraction: number; color: string }) {
   return (
     <View
       style={{
-        height: 8,
+        height: 4,
         borderRadius: radius.pill,
-        backgroundColor: c.surfaceContainerHighest,
+        backgroundColor: c.surfaceContainerHigh,
         overflow: 'hidden',
       }}>
       <Animated.View
-        style={[{ height: 8, borderRadius: radius.pill, backgroundColor: color }, fill]}
+        style={[{ height: 4, borderRadius: radius.pill, backgroundColor: color }, fill]}
       />
     </View>
   );

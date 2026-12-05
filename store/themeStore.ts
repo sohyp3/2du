@@ -51,34 +51,34 @@ const BASE: Record<
   >
 > = {
   light: {
-    surface: '#FFFBF5',
-    surfaceDim: '#FFF7EE',
+    surface: '#FBFAF7',
+    surfaceDim: '#F6F4F0',
     surfaceContainerLow: '#FFFFFF',
-    surfaceContainer: '#FFF4E6',
-    surfaceContainerHigh: '#FBE9D7',
-    surfaceContainerHighest: '#F4DCC4',
+    surfaceContainer: '#F2F0EC',
+    surfaceContainerHigh: '#EAE7E2',
+    surfaceContainerHighest: '#DFDBD5',
     onSurface: '#1A1530',
-    onSurfaceVariant: '#5B5470',
-    outline: '#8A8399',
-    outlineVariant: '#EDE3D6',
+    onSurfaceVariant: '#5E5A66',
+    outline: '#8C8893',
+    outlineVariant: '#E7E4DF',
     error: '#C62828',
     errorContainer: '#FFE1DC',
     onErrorContainer: '#5C0B0B',
     success: '#2E8B3E',
     warning: '#B86E00',
-    shadow: 'rgba(76, 50, 200, 0.12)',
+    shadow: 'rgba(26, 21, 48, 0.06)',
   },
   dark: {
-    surface: '#14112A',
-    surfaceDim: '#100E22',
-    surfaceContainerLow: '#1A1634',
-    surfaceContainer: '#1F1B3D',
-    surfaceContainerHigh: '#28234D',
-    surfaceContainerHighest: '#332D5E',
-    onSurface: '#F5F2FF',
-    onSurfaceVariant: '#B4ADD0',
-    outline: '#8C84AD',
-    outlineVariant: '#2E2856',
+    surface: '#131318',
+    surfaceDim: '#0F0F13',
+    surfaceContainerLow: '#1A1A20',
+    surfaceContainer: '#1F1F26',
+    surfaceContainerHigh: '#27272F',
+    surfaceContainerHighest: '#31313A',
+    onSurface: '#F3F2F7',
+    onSurfaceVariant: '#ABAAB6',
+    outline: '#85848F',
+    outlineVariant: '#2A2A32',
     error: '#FF8A80',
     errorContainer: '#4A1F2A',
     onErrorContainer: '#FFD9D4',
@@ -95,7 +95,7 @@ export function buildColors(scheme: Scheme, accent: AccentKey): ThemeColors {
     ACCENTS.findIndex((a) => a.key === accent)
   );
   const primary = ACCENTS[i][scheme];
-  const soft = mix(base.surface, primary, 0.16);
+  const soft = mix(base.surface, primary, 0.1);
   return {
     ...base,
     primary,

@@ -17,6 +17,7 @@ import { useGoalStore } from './goalStore';
 import { useCalendarsStore } from './calendarsStore';
 import { useBriefStore } from './briefStore';
 import { useGoalCategoriesStore } from './goalCategoriesStore';
+import { useEventsStore } from './eventsStore';
 interface Outbox {
   entity: Entity;
   id: string;
@@ -108,8 +109,10 @@ export const useSyncStore = create<SyncState>((set, get) => {
   const signOutLocal = async (keepData: boolean) => {
     await deleteCredential('2du_session');
     await setSetting('sync_needs_login', 'false');
-    await db.runAsync("DELETE FROM settings WHERE key='sync_cursor'");
+    await db.runAsync("DELETE FROM settings WHERE key IN ('sync_cursor','prefs_tz')");
+    tzSent = '';
     set({ token: '', keys: [], error: null, needsLogin: false });
+    await useEventsStore.getState().clear();
     if (keepData) return;
     await clearLocalData();
     await db.runAsync("DELETE FROM settings WHERE key='sync_binding'");
@@ -153,6 +156,7 @@ export const useSyncStore = create<SyncState>((set, get) => {
         lastSync: await getSetting('sync_last'),
         needsLogin: !token && (await getSetting('sync_needs_login')) === 'true',
       });
+      await useEventsStore.getState().hydrate();
       if (token) await get().sync();
     },
     connect: async (input, username, password, register, mode) => {
@@ -366,6 +370,8 @@ export const useSyncStore = create<SyncState>((set, get) => {
           'SELECT COUNT(*) as n FROM sync_outbox'
         );
         set({ lastSync, busy: false, pending: count?.n || 0 });
+        void useEventsStore.getState().load();
+        void pushTimezone(get().request);
       } catch (e) {
         // Not reaching the server is normal here: edits stay queued for the next poll.
         // request() already expired the session; calling it again is harmless.
@@ -396,6 +402,21 @@ export const useSyncStore = create<SyncState>((set, get) => {
     },
   };
 });
+/** The server reads the account's timezone for briefs, all-day events and agents' local
+ * times. Sends it when it changes, at most once per app run. */
+let tzSent = '';
+async function pushTimezone(request: SyncState['request']) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz || tz === tzSent) return;
+  tzSent = tz;
+  try {
+    if ((await getSetting('prefs_tz')) === tz) return;
+    await request('prefs', { method: 'PATCH', body: JSON.stringify({ tz }) });
+    await setSetting('prefs_tz', tz);
+  } catch {
+    tzSent = '';
+  }
+}
 export function startSync() {
   void useSyncStore
     .getState()

@@ -17,7 +17,6 @@ import { SettingsRow } from '@/components/settings/SettingsRow';
 import {
   findSection,
   SECTIONS,
-  sectionColor,
   type Section,
   type SectionKey,
 } from '@/components/settings/sections';
@@ -51,7 +50,6 @@ export default function SettingsScreen() {
       label={s.label}
       hint={s.hint}
       icon={s.icon}
-      iconColor={sectionColor(s, c)}
       onPress={() => select(s.key)}
       right={
         desktop ? undefined : (
@@ -153,7 +151,7 @@ export default function SettingsScreen() {
         </>
       ) : (
         <>
-          <ScreenHeader title="Settings" emoji="⚙️" inset={false} />
+          <ScreenHeader title="Settings" inset={false} />
           <Card padded={false}>
             {SECTIONS.map((s, i) => (
               <Fragment key={s.key}>

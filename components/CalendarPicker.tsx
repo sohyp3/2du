@@ -1,5 +1,6 @@
 import { ScrollView } from 'react-native';
 import { useCalendarsStore } from '@/store/calendarsStore';
+import { useEventsStore } from '@/store/eventsStore';
 import { space } from '@/utils/theme';
 import { Chip, ColorChip } from './Chip';
 
@@ -13,9 +14,12 @@ export function CalendarPicker({
   onChange?: (id: string | null) => void;
   all?: boolean;
 }) {
-  const calendars = useCalendarsStore((s) => s.calendars),
+  const every = useCalendarsStore((s) => s.calendars),
+    outside = useEventsStore((s) => s.subscriptions),
     selected = useCalendarsStore((s) => s.selected),
     select = useCalendarsStore((s) => s.select);
+  // Picking a calendar for a task: outside (.ics) calendars hold events, not tasks.
+  const calendars = all ? every : every.filter((k) => !outside.some((o) => o.calendar_id === k.id));
   const active = value === undefined ? selected : value;
   const pick = onChange || select;
   return (

@@ -34,7 +34,7 @@ export function useFontFamily() {
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 /** Corner radii: controls, fields and chips, cards and sheets, and fully round. */
-export const radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 18, pill: 999 } as const;
 
 /** The display face, used for screen titles and the focus timer. */
 export const DISPLAY_FONT = 'BricolageGrotesque_800ExtraBold';
@@ -43,7 +43,7 @@ export const DISPLAY_FONT_SEMI = 'BricolageGrotesque_600SemiBold';
 
 /** Type roles. Sizes come from here so screens share one scale. */
 export const type = {
-  display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.8 },
+  display: { fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
   title: { fontSize: 20, lineHeight: 26 },
   body: { fontSize: 16, lineHeight: 22 },
   label: { fontSize: 13, lineHeight: 18 },

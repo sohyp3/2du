@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { PressFeedback } from '@/components/PressFeedback';
-import { useSyncStore, type ApiKey, type KeyScope } from '@/store/syncStore';
+import { DEFAULT_SERVER, useSyncStore, type ApiKey, type KeyScope } from '@/store/syncStore';
 import { AuthError, NetworkError } from '@/utils/http';
 import { contrastText, SWATCHES } from '@/utils/palette';
 import { radius, space, type, useColors, useFontFamily } from '@/utils/theme';
@@ -59,6 +59,34 @@ const EXPIRY: [string, number | null][] = [
   ['90 days', 90],
   ['1 year', 365],
 ];
+
+/** Where agents connect over MCP. The shared server's nginx always routes /api/*. */
+export const mcpUrl = (server: string) =>
+  server === DEFAULT_SERVER ? `${server}/api/mcp` : `${server}/mcp`;
+
+/** Copy-paste setup for the common agents. */
+export function agentSetup(server: string, key: string): [string, string][] {
+  const mcp = mcpUrl(server);
+  return [
+    [
+      'Claude Code',
+      `claude mcp add --transport http 2du ${mcp} --header "Authorization: Bearer ${key}"`,
+    ],
+    [
+      'Grok, Cursor, Claude Desktop or any MCP client',
+      JSON.stringify(
+        {
+          mcpServers: {
+            '2du': { type: 'http', url: mcp, headers: { Authorization: `Bearer ${key}` } },
+          },
+        },
+        null,
+        2
+      ),
+    ],
+    ['Scripts and plain HTTP (REST)', `Base URL: ${server}/v1\nAuthorization: Bearer ${key}`],
+  ];
+}
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 
@@ -253,7 +281,7 @@ export function KeysSettings() {
   return (
     <SettingsSection
       title="Agent keys"
-      footer="Connect any agent or script over the REST API. Revoke a key at any time.">
+      footer="Connect Claude, Grok or any agent over MCP, or a script over the REST API. The agent sees your outside calendars too. Revoke a key at any time.">
       {!!error && <SettingsMessage text={error} />}
       {newKey ? (
         <View style={{ padding: space.md }}>
@@ -265,13 +293,15 @@ export function KeysSettings() {
               </Text>
             </View>
             <CopyBox label="key" text={newKey} />
-            <Text style={{ fontFamily: fonts.medium, color: c.onSurfaceVariant, ...type.label }}>
-              Paste this into your agent
-            </Text>
-            <CopyBox
-              label="agent settings"
-              text={`Base URL: ${url}/v1\nAuthorization: Bearer ${newKey}`}
-            />
+            {agentSetup(url, newKey).map(([title, text]) => (
+              <View key={title} style={{ gap: space.xs }}>
+                <Text
+                  style={{ fontFamily: fonts.medium, color: c.onSurfaceVariant, ...type.label }}>
+                  {title}
+                </Text>
+                <CopyBox label={`${title} setup`} text={text} />
+              </View>
+            ))}
             <SettingsButton label="I saved it" primary onPress={() => setNewKey('')} />
           </Card>
         </View>

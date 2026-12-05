@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { radius, space, useColors } from '@/utils/theme';
 
 export type CardTone = 'plain' | 'soft' | 'accent';
@@ -11,7 +11,7 @@ export function useCardInk() {
   return useContext(CardInk);
 }
 
-/** A rounded surface. `plain` is raised with a soft tinted shadow, `soft` is a flat tonal fill,
+/** A rounded surface. `plain` is outlined with a hairline, `soft` is a flat tonal fill,
  * `accent` is the primary colour and hands `onPrimary` down through `useCardInk()`. */
 export function Card({
   children,
@@ -25,18 +25,10 @@ export function Card({
   padded?: boolean;
 }) {
   const c = useColors();
+  // A hairline, not a shadow: raised cards everywhere made screens feel busy.
   const raised: ViewStyle =
     tone === 'plain'
-      ? Platform.select<ViewStyle>({
-          web: { boxShadow: `0 6px 20px ${c.shadow}` },
-          android: { elevation: 2, shadowColor: c.shadow },
-          default: {
-            shadowColor: c.shadow,
-            shadowOpacity: 1,
-            shadowRadius: 16,
-            shadowOffset: { width: 0, height: 6 },
-          },
-        })
+      ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.outlineVariant }
       : {};
   return (
     <CardInk.Provider value={tone === 'accent' ? c.onPrimary : undefined}>
