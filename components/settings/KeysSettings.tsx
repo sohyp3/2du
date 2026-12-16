@@ -33,7 +33,7 @@ export const KEY_TYPES: {
   {
     scope: 'write',
     title: 'Read & write',
-    description: 'Full access to tasks, notes, calendars and goals.',
+    description: 'Full access to tasks, notes, calendars, goals and the focus timer.',
     icon: 'create',
     color: SWATCHES[0],
   },
@@ -68,6 +68,7 @@ export const mcpUrl = (server: string) =>
 export function agentSetup(server: string, key: string): [string, string][] {
   const mcp = mcpUrl(server);
   return [
+    ['fr5a (Apps → 2du, or the 2du extension)', `Address: ${mcp}\nKey: ${key}`],
     [
       'Claude Code',
       `claude mcp add --transport http 2du ${mcp} --header "Authorization: Bearer ${key}"`,
@@ -281,7 +282,7 @@ export function KeysSettings() {
   return (
     <SettingsSection
       title="Agent keys"
-      footer="Connect Claude, Grok or any agent over MCP, or a script over the REST API. The agent sees your outside calendars too. Revoke a key at any time.">
+      footer="Connect fr5a, Claude, Grok or any agent over MCP, or a script over the REST API. The agent sees your outside calendars too. Revoke a key at any time.">
       {!!error && <SettingsMessage text={error} />}
       {newKey ? (
         <View style={{ padding: space.md }}>

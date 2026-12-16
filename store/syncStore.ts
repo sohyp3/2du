@@ -18,6 +18,7 @@ import { useCalendarsStore } from './calendarsStore';
 import { useBriefStore } from './briefStore';
 import { useGoalCategoriesStore } from './goalCategoriesStore';
 import { useEventsStore } from './eventsStore';
+import { useFocusStore } from './focusStore';
 interface Outbox {
   entity: Entity;
   id: string;
@@ -113,6 +114,7 @@ export const useSyncStore = create<SyncState>((set, get) => {
     tzSent = '';
     set({ token: '', keys: [], error: null, needsLogin: false });
     await useEventsStore.getState().clear();
+    await useFocusStore.getState().forgetSync(keepData);
     if (keepData) return;
     await clearLocalData();
     await db.runAsync("DELETE FROM settings WHERE key='sync_binding'");
@@ -185,6 +187,7 @@ export const useSyncStore = create<SyncState>((set, get) => {
         });
         if (conflict && mode === 'fresh') {
           await clearLocalData();
+          await useFocusStore.getState().forgetSync(false);
           await reloadStores();
           set((s) => ({ revision: s.revision + 1 }));
         } else if (conflict) await queueAllLocalData();
@@ -371,6 +374,11 @@ export const useSyncStore = create<SyncState>((set, get) => {
         );
         set({ lastSync, busy: false, pending: count?.n || 0 });
         void useEventsStore.getState().load();
+        // After the tasks, so the timer's task is already there on both sides.
+        void useFocusStore
+          .getState()
+          .syncWith(get().request)
+          .catch(() => {});
         void pushTimezone(get().request);
       } catch (e) {
         // Not reaching the server is normal here: edits stay queued for the next poll.
@@ -428,7 +436,16 @@ export function startSync() {
   const sub = AppState.addEventListener('change', (s) => {
     if (s === 'active') void useSyncStore.getState().sync();
   });
+  // Starting or stopping the timer shows up elsewhere right away, not at the next poll.
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  const stopFocus = useFocusStore.subscribe((s, before) => {
+    if (!before.loaded || s.session === before.session) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => void useSyncStore.getState().sync(), 800);
+  });
   return () => {
+    clearTimeout(soon);
+    stopFocus();
     clearInterval(timer);
     sub.remove();
   };

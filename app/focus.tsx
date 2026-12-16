@@ -131,10 +131,19 @@ export default function FocusScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
 
+  const left = useRef(false);
   const leave = () => {
+    if (left.current) return;
+    left.current = true;
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
+
+  // Ended from another device or an agent: there is nothing left to show.
+  useEffect(() => {
+    if (!starting && !session) leave();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [starting, session]);
 
   const done = () => {
     void playTing();
